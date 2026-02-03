@@ -30,16 +30,34 @@ ALLOWED_HOSTS = []
 
 # Application definition
 
-INSTALLED_APPS = [
-    'django.contrib.admin',
-    'django.contrib.auth',
+SHARED_APPS = [
+    'django_tenants',  # Must be first!
+    
     'django.contrib.contenttypes',
+    'django.contrib.auth',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'django.contrib.admin',
     'django.contrib.staticfiles',
+    
+    #  shared apps (in public schema)
+    'tenants',
+    # We'll create these in next steps
 ]
 
+TENANT_APPS = [
+    'django.contrib.contenttypes',
+    'django.contrib.auth',
+    
+    # Your tenant-specific apps (in tenant schemas)
+    # We'll create these in next steps
+]
+
+INSTALLED_APPS = list(SHARED_APPS) + [
+    app for app in TENANT_APPS if app not in SHARED_APPS
+]
 MIDDLEWARE = [
+    'django_tenants.middleware.main.TenantMainMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -74,10 +92,19 @@ WSGI_APPLICATION = 'qscaddi.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django_tenants.postgresql_backend',  # Use tenant-aware backend
+        'NAME': 'qscaddi_db',
+        'USER': 'postgres',  # Or 'qscaddi_user' if you created one
+        'PASSWORD': 'qs@#NWS321',  # Your PostgreSQL password
+        'HOST': 'localhost',
+        'PORT': '5432',
     }
 }
+
+DATABASE_ROUTERS = [
+    'django_tenants.routers.TenantSyncRouter',
+]
+
 
 
 # Password validation
@@ -120,3 +147,18 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+# django-tenants settings
+
+TENANT_MODEL = "tenants.Tenant"  # We'll create this app next
+TENANT_DOMAIN_MODEL = "tenants.Domain"
+
+# Use subdomains for tenant routing
+TENANT_SUBFOLDER_PREFIX = ""  # Empty for subdomain routing
+
+# For development, we'll use this:
+# Format: tenant.localhost:8000
+PUBLIC_SCHEMA_NAME = 'public'
+PUBLIC_SCHEMA_URLCONF = 'qscaddi.urls_public'  # We'll create this
+
+# For tenant schemas
+ROOT_URLCONF = 'qscaddi.urls'
